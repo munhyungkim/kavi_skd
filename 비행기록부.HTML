@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Aviation AI Log Manager</title>
+    
+    <!-- React & ReactDOM 라이브러리 -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 브라우저에서 JSX를 읽게 해주는 Babel 라이브러리 -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- 디자인(CSS)을 위한 Tailwind 라이브러리 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 아이콘(FontAwesome) 라이브러리 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useRef, useEffect } = React;
+
+        // 항공기 등록기호(acReg) 추가 및 이착륙(T/O, L/D) 본인 수행 여부에 따른 1 또는 - 처리 완료 (총 113건)
+        const initialLogs = [
+          { id: 1, date: "11 MAR 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2483", duty: "C", from: "GMP", to: "GMP", type: "G", ro: "0935", ri: "1206", bt: "2+31", toTime: "0953", ld: "1157", at: "2+04", night: "2+31", inst: "2+04", toCr: "-", ldCr: "-" },
+          { id: 2, date: "11 MAR 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2483", duty: "D", from: "GMP", to: "GMP", type: "G", ro: "0935", ri: "1206", bt: "2+31", toTime: "0953", ld: "1157", at: "2+04", night: "2+31", inst: "2+04", toCr: "-", ldCr: "-" },
+          { id: 3, date: "10 MAR 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2479", duty: "C", from: "GMP", to: "GMP", type: "G", ro: "0405", ri: "0616", bt: "2+11", toTime: "0418", ld: "0611", at: "1+53", night: "-", inst: "1+53", toCr: "-", ldCr: "-" },
+          { id: 4, date: "10 MAR 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2479", duty: "F", from: "GMP", to: "GMP", type: "G", ro: "0405", ri: "0616", bt: "2+11", toTime: "0418", ld: "0611", at: "1+53", night: "-", inst: "1+53", toCr: "-", ldCr: "-" },
+          { id: 5, date: "09 MAR 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2477", duty: "C", from: "GMP", to: "GMP", type: "G", ro: "0050", ri: "0333", bt: "2+43", toTime: "0112", ld: "0324", at: "2+12", night: "-", inst: "2+12", toCr: "1", ldCr: "1" },
+          { id: 6, date: "09 MAR 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2477", duty: "D", from: "GMP", to: "GMP", type: "G", ro: "0050", ri: "0333", bt: "2+43", toTime: "0112", ld: "0324", at: "2+12", night: "-", inst: "2+12", toCr: "-", ldCr: "-" },
+          { id: 7, date: "03 MAR 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2481", duty: "C", from: "GMP", to: "USN", type: "G", ro: "0349", ri: "0444", bt: "0+55", toTime: "0400", ld: "0441", at: "0+41", night: "-", inst: "0+41", toCr: "1", ldCr: "1" },
+          { id: 8, date: "03 MAR 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2482", duty: "C", from: "USN", to: "GMP", type: "G", ro: "0444", ri: "0714", bt: "2+30", toTime: "0505", ld: "0707", at: "2+02", night: "-", inst: "2+02", toCr: "1", ldCr: "1" },
+          { id: 9, date: "03 MAR 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2481", duty: "D", from: "GMP", to: "USN", type: "G", ro: "0349", ri: "0444", bt: "0+55", toTime: "0400", ld: "0441", at: "0+41", night: "-", inst: "0+41", toCr: "-", ldCr: "-" },
+          { id: 10, date: "03 MAR 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2482", duty: "D", from: "USN", to: "GMP", type: "G", ro: "0444", ri: "0714", bt: "2+30", toTime: "0505", ld: "0707", at: "2+02", night: "-", inst: "2+02", toCr: "-", ldCr: "-" },
+          { id: 11, date: "26 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2485", duty: "C", from: "GMP", to: "GMP", type: "G", ro: "0900", ri: "1154", bt: "2+54", toTime: "0908", ld: "1144", at: "2+36", night: "2+54", inst: "2+36", toCr: "1", ldCr: "1" },
+          { id: 12, date: "26 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2485", duty: "D", from: "GMP", to: "GMP", type: "G", ro: "0900", ri: "1154", bt: "2+54", toTime: "0908", ld: "1144", at: "2+36", night: "2+54", inst: "2+36", toCr: "-", ldCr: "-" },
+          { id: 13, date: "25 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2483", duty: "C", from: "GMP", to: "YNY", type: "G", ro: "0050", ri: "0145", bt: "0+55", toTime: "0104", ld: "0139", at: "0+35", night: "-", inst: "0+35", toCr: "1", ldCr: "1" },
+          { id: 14, date: "25 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2484", duty: "C", from: "YNY", to: "GMP", type: "G", ro: "0226", ri: "0500", bt: "2+34", toTime: "0241", ld: "0447", at: "2+06", night: "-", inst: "2+06", toCr: "1", ldCr: "1" },
+          { id: 15, date: "25 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2483", duty: "D", from: "GMP", to: "YNY", type: "G", ro: "0050", ri: "0145", bt: "0+55", toTime: "0104", ld: "0139", at: "0+35", night: "-", inst: "0+35", toCr: "-", ldCr: "-" },
+          { id: 16, date: "25 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2484", duty: "D", from: "YNY", to: "GMP", type: "G", ro: "0226", ri: "0500", bt: "2+34", toTime: "0241", ld: "0447", at: "2+06", night: "-", inst: "2+06", toCr: "-", ldCr: "-" },
+          { id: 17, date: "25 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2483", duty: "D", from: "GMP", to: "YNY", type: "G", ro: "0050", ri: "0145", bt: "0+55", toTime: "0104", ld: "0139", at: "0+35", night: "-", inst: "0+35", toCr: "-", ldCr: "-" },
+          { id: 18, date: "25 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2484", duty: "D", from: "YNY", to: "GMP", type: "G", ro: "0226", ri: "0500", bt: "2+34", toTime: "0241", ld: "0447", at: "2+06", night: "-", inst: "2+06", toCr: "-", ldCr: "-" },
+          { id: 19, date: "24 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2481", duty: "C", from: "GMP", to: "USN", type: "G", ro: "0400", ri: "0511", bt: "1+11", toTime: "0418", ld: "0507", at: "0+49", night: "-", inst: "0+49", toCr: "1", ldCr: "1" },
+          { id: 20, date: "24 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2482", duty: "C", from: "USN", to: "GMP", type: "G", ro: "0511", ri: "0717", bt: "2+06", toTime: "0530", ld: "0710", at: "1+40", night: "-", inst: "1+40", toCr: "1", ldCr: "1" },
+          { id: 21, date: "24 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2481", duty: "D", from: "GMP", to: "USN", type: "G", ro: "0400", ri: "0511", bt: "1+11", toTime: "0418", ld: "0507", at: "0+49", night: "-", inst: "0+49", toCr: "-", ldCr: "-" },
+          { id: 22, date: "24 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2482", duty: "D", from: "USN", to: "GMP", type: "G", ro: "0511", ri: "0717", bt: "2+06", toTime: "0530", ld: "0710", at: "1+40", night: "-", inst: "1+40", toCr: "-", ldCr: "-" },
+          { id: 23, date: "23 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2477", duty: "C", from: "GMP", to: "GMP", type: "G", ro: "0055", ri: "0358", bt: "3+03", toTime: "0111", ld: "0352", at: "2+41", night: "-", inst: "2+41", toCr: "1", ldCr: "1" },
+          { id: 24, date: "23 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2477", duty: "C", from: "GMP", to: "GMP", type: "G", ro: "0055", ri: "0358", bt: "3+03", toTime: "0111", ld: "0352", at: "2+41", night: "-", inst: "2+41", toCr: "-", ldCr: "-" },
+          { id: 25, date: "20 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0015", ri: "0121", bt: "1+06", toTime: "0030", ld: "0117", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 26, date: "20 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2474", duty: "E", from: "USN", to: "GMP", type: "G", ro: "0130", ri: "0228", bt: "0+58", toTime: "0138", ld: "0222", at: "0+44", night: "-", inst: "0+44", toCr: "-", ldCr: "-" },
+          { id: 27, date: "20 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2473", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0015", ri: "0121", bt: "1+06", toTime: "0030", ld: "0117", at: "0+47", night: "-", inst: "0+47", toCr: "1", ldCr: "1" },
+          { id: 28, date: "20 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2474", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0130", ri: "0228", bt: "0+58", toTime: "0138", ld: "0222", at: "0+44", night: "-", inst: "0+44", toCr: "1", ldCr: "1" },
+          { id: 29, date: "19 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0012", ri: "0114", bt: "1+02", toTime: "0025", ld: "0111", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 30, date: "19 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2474", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0114", ri: "0226", bt: "1+12", toTime: "0131", ld: "0218", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 31, date: "19 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2473", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0012", ri: "0114", bt: "1+02", toTime: "0025", ld: "0111", at: "0+46", night: "-", inst: "0+46", toCr: "1", ldCr: "1" },
+          { id: 32, date: "19 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2474", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0114", ri: "0226", bt: "1+12", toTime: "0131", ld: "0218", at: "0+47", night: "-", inst: "0+47", toCr: "1", ldCr: "1" },
+          { id: 33, date: "10 FEB 26", acReg: "HL8202", name: "추연경", empNo: "231004A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0018", ri: "0123", bt: "1+05", toTime: "0032", ld: "0119", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 34, date: "10 FEB 26", acReg: "HL8202", name: "추연경", empNo: "231004A", fltNo: "2474", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0134", ri: "0228", bt: "0+54", toTime: "0138", ld: "0223", at: "0+45", night: "-", inst: "0+45", toCr: "-", ldCr: "-" },
+          { id: 35, date: "10 FEB 26", acReg: "HL8202", name: "추연경", empNo: "231004A", fltNo: "2475", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0331", ri: "0431", bt: "1+00", toTime: "0347", ld: "0429", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 36, date: "10 FEB 26", acReg: "HL8202", name: "추연경", empNo: "231004A", fltNo: "2476", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0439", ri: "0539", bt: "1+02", toTime: "0442", ld: "0533", at: "0+51", night: "-", inst: "0+51", toCr: "-", ldCr: "-" },
+          { id: 37, date: "10 FEB 26", acReg: "HL8202", name: "김선태", empNo: "231005A", fltNo: "2473", duty: "EX", from: "GMP", to: "USN", type: "G", ro: "0018", ri: "0123", bt: "1+05", toTime: "0032", ld: "0119", at: "0+47", night: "-", inst: "0+47", toCr: "1", ldCr: "1" },
+          { id: 38, date: "10 FEB 26", acReg: "HL8202", name: "김선태", empNo: "231005A", fltNo: "2474", duty: "EX", from: "USN", to: "GMP", type: "G", ro: "0134", ri: "0228", bt: "0+54", toTime: "0138", ld: "0223", at: "0+45", night: "-", inst: "0+45", toCr: "1", ldCr: "1" },
+          { id: 39, date: "10 FEB 26", acReg: "HL8202", name: "김선태", empNo: "231005A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0331", ri: "0431", bt: "1+00", toTime: "0347", ld: "0429", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 40, date: "10 FEB 26", acReg: "HL8202", name: "김선태", empNo: "231005A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0439", ri: "0539", bt: "1+02", toTime: "0442", ld: "0533", at: "0+51", night: "-", inst: "0+51", toCr: "-", ldCr: "-" },
+          { id: 41, date: "10 FEB 26", acReg: "HL8202", name: "정철윤", empNo: "231002A", fltNo: "2473", duty: "EX", from: "GMP", to: "USN", type: "G", ro: "0018", ri: "0123", bt: "1+05", toTime: "0032", ld: "0119", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 42, date: "10 FEB 26", acReg: "HL8202", name: "정철윤", empNo: "231002A", fltNo: "2474", duty: "EX", from: "USN", to: "GMP", type: "G", ro: "0134", ri: "0228", bt: "0+54", toTime: "0138", ld: "0223", at: "0+45", night: "-", inst: "0+45", toCr: "-", ldCr: "-" },
+          { id: 43, date: "10 FEB 26", acReg: "HL8202", name: "정철윤", empNo: "231002A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0331", ri: "0431", bt: "1+00", toTime: "0347", ld: "0429", at: "0+42", night: "-", inst: "0+42", toCr: "1", ldCr: "1" },
+          { id: 44, date: "10 FEB 26", acReg: "HL8202", name: "정철윤", empNo: "231002A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0439", ri: "0539", bt: "1+02", toTime: "0442", ld: "0533", at: "0+51", night: "-", inst: "0+51", toCr: "1", ldCr: "1" },
+          { id: 45, date: "09 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0016", ri: "0120", bt: "1+04", toTime: "0031", ld: "0115", at: "0+44", night: "-", inst: "0+44", toCr: "-", ldCr: "-" },
+          { id: 46, date: "09 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2474", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0125", ri: "0225", bt: "1+00", toTime: "0132", ld: "0219", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 47, date: "09 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2475", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0329", ri: "0431", bt: "1+02", toTime: "0343", ld: "0427", at: "0+44", night: "-", inst: "0+44", toCr: "-", ldCr: "-" },
+          { id: 48, date: "09 FEB 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2476", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0438", ri: "0538", bt: "1+00", toTime: "0446", ld: "0534", at: "0+48", night: "-", inst: "0+48", toCr: "-", ldCr: "-" },
+          { id: 49, date: "09 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2473", duty: "EX", from: "GMP", to: "USN", type: "G", ro: "0016", ri: "0120", bt: "1+04", toTime: "0031", ld: "0115", at: "0+44", night: "-", inst: "0+44", toCr: "1", ldCr: "1" },
+          { id: 50, date: "09 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2474", duty: "EX", from: "USN", to: "GMP", type: "G", ro: "0125", ri: "0225", bt: "1+00", toTime: "0132", ld: "0219", at: "0+47", night: "-", inst: "0+47", toCr: "1", ldCr: "1" },
+          { id: 51, date: "09 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0329", ri: "0431", bt: "1+02", toTime: "0343", ld: "0427", at: "0+44", night: "-", inst: "0+44", toCr: "-", ldCr: "-" },
+          { id: 52, date: "09 FEB 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0438", ri: "0538", bt: "1+00", toTime: "0446", ld: "0534", at: "0+48", night: "-", inst: "0+48", toCr: "-", ldCr: "-" },
+          { id: 53, date: "09 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2473", duty: "EX", from: "GMP", to: "USN", type: "G", ro: "0016", ri: "0120", bt: "1+04", toTime: "0031", ld: "0115", at: "0+44", night: "-", inst: "0+44", toCr: "-", ldCr: "-" },
+          { id: 54, date: "09 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2474", duty: "EX", from: "USN", to: "GMP", type: "G", ro: "0125", ri: "0225", bt: "1+00", toTime: "0132", ld: "0219", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 55, date: "09 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0329", ri: "0431", bt: "1+02", toTime: "0343", ld: "0427", at: "0+44", night: "-", inst: "0+44", toCr: "1", ldCr: "1" },
+          { id: 56, date: "09 FEB 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0438", ri: "0538", bt: "1+00", toTime: "0446", ld: "0534", at: "0+48", night: "-", inst: "0+48", toCr: "1", ldCr: "1" },
+          { id: 57, date: "04 FEB 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0023", ri: "0122", bt: "0+59", toTime: "0034", ld: "0118", at: "0+44", night: "-", inst: "0+44", toCr: "-", ldCr: "-" },
+          { id: 58, date: "04 FEB 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2474", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0138", ri: "0240", bt: "1+02", toTime: "0147", ld: "0232", at: "0+45", night: "-", inst: "0+45", toCr: "-", ldCr: "-" },
+          { id: 59, date: "04 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2473", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0023", ri: "0122", bt: "0+59", toTime: "0034", ld: "0118", at: "0+44", night: "-", inst: "0+44", toCr: "1", ldCr: "1" },
+          { id: 60, date: "04 FEB 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2474", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0138", ri: "0240", bt: "1+02", toTime: "0147", ld: "0232", at: "0+45", night: "-", inst: "0+45", toCr: "1", ldCr: "1" },
+          { id: 61, date: "29 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0012", ri: "0108", bt: "0+56", toTime: "0022", ld: "0105", at: "0+43", night: "-", inst: "0+43", toCr: "-", ldCr: "-" },
+          { id: 62, date: "29 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2474", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0115", ri: "0228", bt: "1+13", toTime: "0131", ld: "0220", at: "0+49", night: "-", inst: "0+49", toCr: "-", ldCr: "-" },
+          { id: 63, date: "29 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2475", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0330", ri: "0420", bt: "0+50", toTime: "0336", ld: "0416", at: "0+40", night: "-", inst: "0+40", toCr: "-", ldCr: "-" },
+          { id: 64, date: "29 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2476", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0435", ri: "0537", bt: "1+02", toTime: "0440", ld: "0525", at: "0+45", night: "-", inst: "0+45", toCr: "-", ldCr: "-" },
+          { id: 65, date: "29 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2473", duty: "EX", from: "GMP", to: "USN", type: "G", ro: "0012", ri: "0108", bt: "0+56", toTime: "0022", ld: "0105", at: "0+43", night: "-", inst: "0+43", toCr: "-", ldCr: "-" },
+          { id: 66, date: "29 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2474", duty: "EX", from: "USN", to: "GMP", type: "G", ro: "0115", ri: "0228", bt: "1+13", toTime: "0131", ld: "0220", at: "0+49", night: "-", inst: "0+49", toCr: "-", ldCr: "-" },
+          { id: 67, date: "29 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0330", ri: "0420", bt: "0+50", toTime: "0336", ld: "0416", at: "0+40", night: "-", inst: "0+40", toCr: "1", ldCr: "1" },
+          { id: 68, date: "29 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0435", ri: "0537", bt: "1+02", toTime: "0440", ld: "0525", at: "0+45", night: "-", inst: "0+45", toCr: "1", ldCr: "1" },
+          { id: 69, date: "29 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2473", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0012", ri: "0108", bt: "0+56", toTime: "0022", ld: "0105", at: "0+43", night: "-", inst: "0+43", toCr: "1", ldCr: "1" },
+          { id: 70, date: "29 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2474", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0115", ri: "0228", bt: "1+13", toTime: "0131", ld: "0220", at: "0+49", night: "-", inst: "0+49", toCr: "1", ldCr: "1" },
+          { id: 71, date: "29 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2475", duty: "EX", from: "GMP", to: "USN", type: "G", ro: "0330", ri: "0420", bt: "0+50", toTime: "0336", ld: "0416", at: "0+40", night: "-", inst: "0+40", toCr: "-", ldCr: "-" },
+          { id: 72, date: "29 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2476", duty: "EX", from: "USN", to: "GMP", type: "G", ro: "0435", ri: "0537", bt: "1+02", toTime: "0440", ld: "0525", at: "0+45", night: "-", inst: "0+45", toCr: "-", ldCr: "-" },
+          { id: 73, date: "28 JAN 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2475", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0510", ri: "0617", bt: "1+07", toTime: "0521", ld: "0613", at: "0+52", night: "-", inst: "0+52", toCr: "-", ldCr: "-" },
+          { id: 74, date: "28 JAN 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2476", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0630", ri: "0730", bt: "1+00", toTime: "0634", ld: "0722", at: "0+48", night: "-", inst: "0+48", toCr: "-", ldCr: "-" },
+          { id: 75, date: "28 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0510", ri: "0617", bt: "1+07", toTime: "0521", ld: "0613", at: "0+52", night: "-", inst: "0+52", toCr: "1", ldCr: "1" },
+          { id: 76, date: "28 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0630", ri: "0730", bt: "1+00", toTime: "0634", ld: "0722", at: "0+48", night: "-", inst: "0+48", toCr: "1", ldCr: "1" },
+          { id: 77, date: "27 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0005", ri: "0113", bt: "1+08", toTime: "0028", ld: "0110", at: "0+42", night: "-", inst: "0+42", toCr: "1", ldCr: "1" },
+          { id: 78, date: "27 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2474", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0125", ri: "0235", bt: "1+10", toTime: "0135", ld: "0222", at: "0+47", night: "-", inst: "0+47", toCr: "1", ldCr: "1" },
+          { id: 79, date: "27 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2475", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0519", ri: "0611", bt: "0+52", toTime: "0522", ld: "0608", at: "0+46", night: "-", inst: "0+46", toCr: "1", ldCr: "1" },
+          { id: 80, date: "27 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2476", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0630", ri: "0725", bt: "0+55", toTime: "0635", ld: "0720", at: "0+45", night: "-", inst: "0+45", toCr: "1", ldCr: "1" },
+          { id: 81, date: "27 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2473", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0005", ri: "0113", bt: "1+08", toTime: "0028", ld: "0110", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 82, date: "27 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2474", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0125", ri: "0235", bt: "1+10", toTime: "0135", ld: "0222", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 83, date: "27 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0519", ri: "0611", bt: "0+52", toTime: "0522", ld: "0608", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 84, date: "27 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0630", ri: "0725", bt: "0+55", toTime: "0635", ld: "0720", at: "0+45", night: "-", inst: "0+45", toCr: "-", ldCr: "-" },
+          { id: 85, date: "27 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2473", duty: "D", from: "GMP", to: "USN", type: "G", ro: "0005", ri: "0113", bt: "1+08", toTime: "0028", ld: "0110", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 86, date: "27 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2474", duty: "D", from: "USN", to: "GMP", type: "G", ro: "0125", ri: "0235", bt: "1+10", toTime: "0135", ld: "0222", at: "0+47", night: "-", inst: "0+47", toCr: "-", ldCr: "-" },
+          { id: 87, date: "27 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2475", duty: "D", from: "GMP", to: "USN", type: "G", ro: "0519", ri: "0611", bt: "0+52", toTime: "0522", ld: "0608", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 88, date: "27 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2476", duty: "D", from: "USN", to: "GMP", type: "G", ro: "0630", ri: "0725", bt: "0+55", toTime: "0635", ld: "0720", at: "0+45", night: "-", inst: "0+45", toCr: "-", ldCr: "-" },
+          { id: 89, date: "26 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2473", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0020", ri: "0136", bt: "1+16", toTime: "0036", ld: "0122", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 90, date: "26 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2474", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0143", ri: "0240", bt: "0+57", toTime: "0150", ld: "0232", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 91, date: "26 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2475", duty: "L", from: "GMP", to: "USN", type: "G", ro: "0458", ri: "0544", bt: "0+46", toTime: "0501", ld: "0539", at: "0+38", night: "-", inst: "0+38", toCr: "-", ldCr: "-" },
+          { id: 92, date: "26 JAN 26", acReg: "HL8222", name: "임종완", empNo: "261004A", fltNo: "2476", duty: "L", from: "USN", to: "GMP", type: "G", ro: "0611", ri: "0707", bt: "0+56", toTime: "0616", ld: "0700", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 93, date: "26 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2473", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0020", ri: "0136", bt: "1+16", toTime: "0036", ld: "0122", at: "0+46", night: "-", inst: "0+46", toCr: "1", ldCr: "1" },
+          { id: 94, date: "26 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2474", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0143", ri: "0240", bt: "0+57", toTime: "0150", ld: "0232", at: "0+42", night: "-", inst: "0+42", toCr: "1", ldCr: "1" },
+          { id: 95, date: "26 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2475", duty: "R", from: "GMP", to: "USN", type: "G", ro: "0458", ri: "0544", bt: "0+46", toTime: "0501", ld: "0539", at: "0+38", night: "-", inst: "0+38", toCr: "-", ldCr: "-" },
+          { id: 96, date: "26 JAN 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2476", duty: "R", from: "USN", to: "GMP", type: "G", ro: "0611", ri: "0707", bt: "0+56", toTime: "0616", ld: "0700", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 97, date: "26 JAN 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2473", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0020", ri: "0136", bt: "1+16", toTime: "0036", ld: "0122", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 98, date: "26 JAN 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2474", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0143", ri: "0240", bt: "0+57", toTime: "0150", ld: "0232", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 99, date: "26 JAN 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2475", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0458", ri: "0544", bt: "0+46", toTime: "0501", ld: "0539", at: "0+38", night: "-", inst: "0+38", toCr: "-", ldCr: "-" },
+          { id: 100, date: "26 JAN 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2476", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0611", ri: "0707", bt: "0+56", toTime: "0616", ld: "0700", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 101, date: "26 JAN 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2473", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0020", ri: "0136", bt: "1+16", toTime: "0036", ld: "0122", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 102, date: "26 JAN 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2474", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0143", ri: "0240", bt: "0+57", toTime: "0150", ld: "0232", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 103, date: "26 JAN 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2475", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0458", ri: "0544", bt: "0+46", toTime: "0501", ld: "0539", at: "0+38", night: "-", inst: "0+38", toCr: "-", ldCr: "-" },
+          { id: 104, date: "26 JAN 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2476", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0611", ri: "0707", bt: "0+56", toTime: "0616", ld: "0700", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 105, date: "26 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2473", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0020", ri: "0136", bt: "1+16", toTime: "0036", ld: "0122", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 106, date: "26 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2474", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0143", ri: "0240", bt: "0+57", toTime: "0150", ld: "0232", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 107, date: "26 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2475", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0458", ri: "0544", bt: "0+46", toTime: "0501", ld: "0539", at: "0+38", night: "-", inst: "0+38", toCr: "1", ldCr: "1" },
+          { id: 108, date: "26 JAN 26", acReg: "HL8222", name: "추연경", empNo: "231004A", fltNo: "2476", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0611", ri: "0707", bt: "0+56", toTime: "0616", ld: "0700", at: "0+46", night: "-", inst: "0+46", toCr: "1", ldCr: "1" },
+          { id: 109, date: "26 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2473", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0020", ri: "0136", bt: "1+16", toTime: "0036", ld: "0122", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 110, date: "26 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2474", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0143", ri: "0240", bt: "0+57", toTime: "0150", ld: "0232", at: "0+42", night: "-", inst: "0+42", toCr: "-", ldCr: "-" },
+          { id: 111, date: "26 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2475", duty: "O", from: "GMP", to: "USN", type: "G", ro: "0458", ri: "0544", bt: "0+46", toTime: "0501", ld: "0539", at: "0+38", night: "-", inst: "0+38", toCr: "-", ldCr: "-" },
+          { id: 112, date: "26 JAN 26", acReg: "HL8222", name: "김선태", empNo: "231005A", fltNo: "2476", duty: "O", from: "USN", to: "GMP", type: "G", ro: "0611", ri: "0707", bt: "0+56", toTime: "0616", ld: "0700", at: "0+46", night: "-", inst: "0+46", toCr: "-", ldCr: "-" },
+          { id: 113, date: "21 JAN 26", acReg: "HL8222", name: "양선모", empNo: "261003A", fltNo: "2471", duty: "D", from: "GMP", to: "GMP", type: "G", ro: "0435", ri: "0736", bt: "3+01", toTime: "0440", ld: "0730", at: "2+50", night: "-", inst: "2+50", toCr: "-", ldCr: "-" }
+        ];
+
+        // 날짜 파싱 헬퍼 함수
+        const parseDate = (dateStr) => {
+          if (!dateStr) return null;
+          const parts = dateStr.trim().split(/\s+/);
+          if (parts.length < 3) return null;
+          const [day, monthStr, yearStr] = parts;
+          const months = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06', JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' };
+          const month = months[monthStr.toUpperCase()] || '01';
+          const year = yearStr.length === 2 ? `20${yearStr}` : yearStr;
+          return { year, month, day, full: `${year}-${month}` };
+        };
+
+        const getLogDate = (dateStr) => {
+          const p = parseDate(dateStr);
+          if (!p) return new Date(0);
+          return new Date(parseInt(p.year, 10), parseInt(p.month, 10) - 1, parseInt(p.day, 10));
+        };
+
+        const formatDateString = (dateObj) => {
+            if (!dateObj) return "-";
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        };
+
+        // 시각(Time of day) 포맷 변환 함수 (0935 -> 09:35)
+        function formatTimeOfDay(val) {
+          if (!val || val === '-' || val.trim() === '') return '-';
+          const clean = val.replace(/[^0-9]/g, '');
+          if (clean.length === 4) return `${clean.substring(0, 2)}:${clean.substring(2, 4)}`;
+          return val;
+        }
+
+        // 국토부 요율 환산 로직
+        function getMolitRate(dutyCode) {
+          const code = (dutyCode || "").trim().toUpperCase();
+          const rates = {
+            'C': 1, 'D': 1, 'H': 1, 'L': 1, 'T': 1, 'A': 1, 'B': 1, 'U': 1, 'R': 1, 'S': 1, 'F': 1, 'E': 1,
+            'JH': 0.5, 'JL': 0.5, 'JT': 0.5, 'GH': 0.5, 'GT': 0.5, 'GL': 0.5, 'GA': 0.5, 'JA': 0.5, 'JC': 0.5, 'GC': 0.5, 'DF': 0.5, 'GF': 0.5, 'GU': 0.5, 'GR': 0.5, 'GS': 0.5,
+            'PH': 2/3, 'PL': 2/3, 'PC': 2/3, 'PA': 2/3, 'MF': 2/3, 'NF': 2/3, 'MU': 2/3, 'NU': 2/3, 'MR': 2/3, 'NR': 2/3,
+            'NA': 1/3, 'NC': 1/3, 'NL': 1/3,
+            'O': 0, 'EX': 0, 'K': 0, 'Y': 0, 'GK': 0, 'GY': 0, 'ND': 0
+          };
+          return rates[code] !== undefined ? rates[code] : 1; 
+        }
+
+        function parseTimeToMinutes(timeStr) {
+          if (!timeStr || timeStr === '-') return 0;
+          const [h, m] = timeStr.split('+').map(Number);
+          return (h || 0) * 60 + (m || 0);
+        }
+
+        function formatMinutesToTime(totalMins) {
+          if (!totalMins || totalMins === 0) return "-";
+          const h = Math.floor(totalMins / 60);
+          const m = Math.round(totalMins % 60);
+          return `${h}+${m.toString().padStart(2, '0')}`;
+        }
+
+        function App() {
+          // 로컬 스토리지에서 데이터 불러오기 (자동 저장 연동)
+          const [logs, setLogs] = useState(() => {
+            try {
+              const saved = localStorage.getItem('k_aviation_flight_logs_db');
+              if (saved) return JSON.parse(saved);
+            } catch (e) {
+              console.error("데이터 불러오기 실패:", e);
+            }
+            return initialLogs;
+          });
+
+          // 데이터가 변경될 때마다 로컬 스토리지에 자동 저장
+          useEffect(() => {
+            localStorage.setItem('k_aviation_flight_logs_db', JSON.stringify(logs));
+          }, [logs]);
+
+          const [activeTab, setActiveTab] = useState('ALL');
+          
+          // 기간 필터 상태
+          const [periodType, setPeriodType] = useState('ALL'); 
+          const [selectedYear, setSelectedYear] = useState('');
+          const [selectedMonth, setSelectedMonth] = useState('');
+          
+          // 페이지네이션 상태
+          const [currentPage, setCurrentPage] = useState(1);
+          const ITEMS_PER_PAGE = 50;
+
+          // 탭이나 필터가 변경되면 1페이지로 리셋
+          useEffect(() => {
+            setCurrentPage(1);
+          }, [activeTab, periodType, selectedYear, selectedMonth]);
+          
+          // 업로드 상태
+          const [isModalOpen, setIsModalOpen] = useState(false);
+          const [uploadStep, setUploadStep] = useState('idle');
+          const [selectedFile, setSelectedFile] = useState(null);
+          const [pendingLogs, setPendingLogs] = useState([]);
+          const fileInputRef = useRef(null);
+
+          // 데이터 계산 로직
+          const computedLogs = useMemo(() => {
+            return logs.map(log => {
+              const btMins = parseTimeToMinutes(log.bt);
+              const expGovMins = btMins * getMolitRate(log.duty);
+              return {
+                ...log,
+                calcExpGov: formatMinutesToTime(expGovMins),
+                rawBtMins: btMins,
+                rawExpGovMins: expGovMins,
+                roFmt: formatTimeOfDay(log.ro),
+                riFmt: formatTimeOfDay(log.ri),
+                toTimeFmt: formatTimeOfDay(log.toTime),
+                ldFmt: formatTimeOfDay(log.ld)
+              };
+            });
+          }, [logs]);
+
+          // 동적 년/월 추출 및 가장 최신 비행 날짜 판별
+          const { availableYears, availableMonths, latestDate } = useMemo(() => {
+            const years = new Set();
+            const months = new Set();
+            let maxTime = 0;
+
+            computedLogs.forEach(log => {
+              const p = parseDate(log.date);
+              if (p) {
+                years.add(p.year);
+                months.add(p.month);
+              }
+              const d = getLogDate(log.date).getTime();
+              if (d > maxTime) maxTime = d;
+            });
+            const yArr = Array.from(years).sort().reverse();
+            const mArr = Array.from(months).sort();
+            const latest = maxTime > 0 ? new Date(maxTime) : new Date();
+
+            return { availableYears: yArr, availableMonths: mArr, latestDate: latest };
+          }, [computedLogs]);
+
+          useEffect(() => {
+            if (availableYears.length > 0 && !selectedYear) setSelectedYear(availableYears[0]);
+            if (availableMonths.length > 0 && !selectedMonth) setSelectedMonth(availableMonths[availableMonths.length - 1]);
+          }, [availableYears, availableMonths]);
+
+          // 선택된 기간 필터 적용
+          const filteredLogs = useMemo(() => {
+            return computedLogs.filter(log => {
+              const p = parseDate(log.date);
+              if (!p) return true;
+              if (periodType === 'ALL') return true;
+              if (periodType === 'YEAR') return p.year === selectedYear;
+              if (periodType === 'MONTH') return p.year === selectedYear && p.month === selectedMonth;
+              return true;
+            });
+          }, [computedLogs, periodType, selectedYear, selectedMonth]);
+
+          // 자격 만료일 계산을 위한 전체 승무원 목록 (필터 영향 받지 않음)
+          const allCrewNames = useMemo(() => {
+             return Array.from(new Set(computedLogs.map(log => log.name)));
+          }, [computedLogs]);
+
+          // 조종사 자격(Currency) 만료 예정일 계산 로직 (전체 기록 기반)
+          const currencyExpiry = useMemo(() => {
+            const stats = {};
+            allCrewNames.forEach(name => {
+              stats[name] = { toDates: [], ldDates: [], empNo: '' };
+            });
+
+            // 전체 비행 기록에서 해당 승무원이 이착륙한 날짜를 모두 수집
+            computedLogs.forEach(log => {
+              const logDate = getLogDate(log.date).getTime();
+              if (!stats[log.name].empNo) stats[log.name].empNo = log.empNo;
+              
+              if (log.toCr === "1") stats[log.name].toDates.push(logDate);
+              if (log.ldCr === "1") stats[log.name].ldDates.push(logDate);
+            });
+
+            Object.keys(stats).forEach(name => {
+              stats[name].toDates.sort((a, b) => b - a);
+              stats[name].ldDates.sort((a, b) => b - a);
+
+              const to3rd = stats[name].toDates[2]; 
+              const ld3rd = stats[name].ldDates[2]; 
+
+              if (!to3rd || !ld3rd) {
+                stats[name].expiryDate = null;
+                stats[name].status = '조건 미달 (3회 미만)';
+                stats[name].daysRemaining = -999;
+              } else {
+                const toExp = to3rd + (90 * 24 * 60 * 60 * 1000);
+                const ldExp = ld3rd + (90 * 24 * 60 * 60 * 1000);
+                
+                const minExp = Math.min(toExp, ldExp);
+                
+                stats[name].expiryTime = minExp;
+                stats[name].expiryDate = new Date(minExp);
+                
+                stats[name].daysRemaining = Math.floor((minExp - latestDate.getTime()) / (1000 * 60 * 60 * 24));
+                
+                if (stats[name].daysRemaining < 0) {
+                  stats[name].status = '만료됨';
+                } else {
+                  stats[name].status = '유효';
+                }
+              }
+            });
+
+            return stats;
+          }, [computedLogs, allCrewNames, latestDate]);
+          
+          // 자격 만료 정보 사번순 정렬
+          const sortedCurrencyExpiryNames = useMemo(() => {
+            return Object.keys(currencyExpiry).sort((a, b) => {
+              const empA = currencyExpiry[a].empNo || '';
+              const empB = currencyExpiry[b].empNo || '';
+              return empA.localeCompare(empB);
+            });
+          }, [currencyExpiry]);
+
+          // 개인별 통계 계산 (필터링된 기록 기반)
+          const groupedLogs = useMemo(() => {
+            const groups = filteredLogs.reduce((acc, log) => {
+              if (!acc[log.name]) {
+                acc[log.name] = { 
+                  empNo: log.empNo, 
+                  records: [],
+                  totals: { btMins: 0, exMins: 0, expGovMins: 0, toCount: 0, ldCount: 0 }
+                };
+              }
+              acc[log.name].records.push(log);
+              
+              if ((log.duty || '').trim().toUpperCase() === 'EX') {
+                acc[log.name].totals.exMins += log.rawBtMins;
+              } else {
+                acc[log.name].totals.btMins += log.rawBtMins;
+              }
+              acc[log.name].totals.expGovMins += log.rawExpGovMins;
+              if (log.toCr === "1") acc[log.name].totals.toCount++;
+              if (log.ldCr === "1") acc[log.name].totals.ldCount++;
+
+              return acc;
+            }, {});
+            return groups;
+          }, [filteredLogs]);
+
+          // 필터된 기간에 존재하는 승무원 이름
+          const filteredCrewNames = Object.keys(groupedLogs);
+
+          // 데이터 테이블에 표시할 목록 (페이지네이션 적용)
+          const currentDisplayData = useMemo(() => {
+            if (activeTab === 'ALL') return filteredLogs;
+            if (activeTab === 'SUMMARY' || activeTab === 'CURRENCY_EXPIRY') return [];
+            return groupedLogs[activeTab]?.records || [];
+          }, [activeTab, filteredLogs, groupedLogs]);
+
+          const totalPages = Math.max(1, Math.ceil(currentDisplayData.length / ITEMS_PER_PAGE));
+          const paginatedData = useMemo(() => {
+            const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+            return currentDisplayData.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+          }, [currentDisplayData, currentPage]);
+
+
+          // 업로드 핸들러
+          const handleFileChange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            setSelectedFile(file);
+            setUploadStep('analyzing');
+            setTimeout(() => {
+              const mock = [
+                { id: Date.now() + 1, date: "12 MAR 26", acReg: "HL8222", name: "정철윤", empNo: "231002A", fltNo: "2491", duty: "C", from: "GMP", to: "USN", type: "G", ro: "0700", ri: "0815", bt: "1+15", toTime: "0710", ld: "0810", at: "1+00", night: "-", inst: "1+00", toCr: "1", ldCr: "1" },
+                { id: Date.now() + 2, date: "12 MAR 26", acReg: "HL8222", name: "김문형", empNo: "231003A", fltNo: "2491", duty: "EX", from: "GMP", to: "USN", type: "G", ro: "0700", ri: "0815", bt: "1+15", toTime: "0710", ld: "0810", at: "1+00", night: "-", inst: "1+00", toCr: "-", ldCr: "-" },
+              ];
+              setPendingLogs(mock);
+              setUploadStep('review');
+            }, 2500);
+          };
+
+          const handleSaveToMaster = () => {
+            setLogs([...pendingLogs, ...logs]);
+            closeModal();
+          };
+
+          const closeModal = () => {
+            setIsModalOpen(false);
+            setTimeout(() => { setUploadStep('idle'); setSelectedFile(null); setPendingLogs([]); }, 300);
+          };
+
+          const handleExport = () => {
+            const headers = ["DATE", "A/C REG", "이름", "사번", "FLT NUMBER", "DUTY", "FROM", "TO", "TYPE", "R/O", "R/I", "B/T", "국토부 경력", "T/O", "L/D", "A/T", "NIGHT", "INST", "T/O CR", "L/D CR"];
+            let exportLogs = activeTab === 'ALL' || activeTab === 'SUMMARY' || activeTab === 'CURRENCY_EXPIRY' ? filteredLogs : groupedLogs[activeTab]?.records || [];
+
+            const csvRows = exportLogs.map(log => [
+              log.date, log.acReg, log.name, log.empNo, log.fltNo, log.duty, log.from, log.to, log.type,
+              `"${log.roFmt}"`, `"${log.riFmt}"`, log.bt, log.calcExpGov, `"${log.toTimeFmt}"`, `"${log.ldFmt}"`, log.at, log.night, log.inst, log.toCr, log.ldCr
+            ].join(","));
+
+            const blob = new Blob(["\uFEFF" + [headers.join(","), ...csvRows].join("\n")], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", `Flight_Logs_${activeTab === 'ALL' ? 'Master' : activeTab}_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          };
+
+          const removePendingLog = (idToRemove) => {
+            setPendingLogs(pendingLogs.filter(log => log.id !== idToRemove));
+          };
+
+          return (
+            <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
+              <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-20 shadow-sm">
+                <div className="flex items-center space-x-3">
+                  <div className="bg-indigo-600 p-2.5 rounded-xl shadow-inner shadow-indigo-400">
+                    <i className="fa-solid fa-plane-departure text-white text-xl"></i>
+                  </div>
+                  <div>
+                    <h1 className="text-xl font-bold text-slate-900 tracking-tight">K-Aviation AI Log Manager</h1>
+                    <p className="text-xs text-slate-500 font-medium tracking-wide uppercase">Smart Flight Records</p>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-3">
+                  <button 
+                    onClick={() => setIsModalOpen(true)}
+                    className="flex items-center space-x-2 bg-indigo-600 text-white hover:bg-indigo-700 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow-md"
+                  >
+                    <i className="fa-solid fa-file-arrow-up text-base"></i>
+                    <span>PDF 스캔본 업로드</span>
+                  </button>
+                  <button 
+                    onClick={handleExport}
+                    className="flex items-center space-x-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm"
+                  >
+                    <i className="fa-solid fa-download text-base"></i>
+                    <span>현재 데이터 CSV 백업</span>
+                  </button>
+                </div>
+              </header>
+
+              {/* 기간 필터 바 */}
+              <div className="bg-white px-6 py-3 border-b border-slate-200 flex items-center gap-4 z-10 sticky top-[73px]">
+                <div className="flex items-center gap-2">
+                  <i className="fa-solid fa-calendar-days text-indigo-600"></i>
+                  <span className="text-sm font-bold text-slate-700">기간 조회:</span>
+                  <select value={periodType} onChange={e => setPeriodType(e.target.value)} className="border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all cursor-pointer bg-white">
+                    <option value="ALL">전체 기간</option>
+                    <option value="YEAR">연간</option>
+                    <option value="MONTH">월간</option>
+                  </select>
+                </div>
+                
+                {periodType !== 'ALL' && (
+                  <select value={selectedYear} onChange={e => setSelectedYear(e.target.value)} className="border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all cursor-pointer bg-white">
+                    {availableYears.map(y => <option key={y} value={y}>{y}년</option>)}
+                  </select>
+                )}
+
+                {periodType === 'MONTH' && (
+                  <select value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} className="border border-slate-300 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none transition-all cursor-pointer bg-white">
+                    {availableMonths.map(m => <option key={m} value={m}>{parseInt(m, 10)}월</option>)}
+                  </select>
+                )}
+
+                <div className="ml-auto text-sm font-medium text-slate-500">
+                  선택 기간 내 총 <span className="font-bold text-indigo-600">{filteredLogs.length}</span>건의 비행 데이터
+                </div>
+              </div>
+
+              <main className="flex-1 w-full p-6 flex flex-col space-y-6 max-w-[1600px] mx-auto">
+                {/* 상단 탭 */}
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <button
+                    onClick={() => setActiveTab('SUMMARY')}
+                    className={`px-5 py-2.5 text-sm font-bold rounded-xl transition-all shadow-sm flex items-center gap-2 ${activeTab === 'SUMMARY' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`}
+                  >
+                    <i className="fa-solid fa-chart-pie"></i>
+                    <span>통계 요약 (Summary)</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('CURRENCY_EXPIRY')}
+                    className={`px-5 py-2.5 text-sm font-bold rounded-xl transition-all shadow-sm flex items-center gap-2 ${activeTab === 'CURRENCY_EXPIRY' ? 'bg-rose-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`}
+                  >
+                    <i className="fa-solid fa-plane-circle-exclamation"></i>
+                    <span>자격 만료 조회 (Currency)</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('ALL')}
+                    className={`px-5 py-2.5 text-sm font-bold rounded-xl transition-all shadow-sm flex items-center gap-2 ${activeTab === 'ALL' ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`}
+                  >
+                    <i className="fa-solid fa-list-ol"></i>
+                    <span>전체 데이터 (Master)</span>
+                  </button>
+                  
+                  <div className="w-px h-8 bg-slate-300 mx-2"></div>
+                  
+                  {/* 승무원 선택 드롭다운 메뉴 */}
+                  <div className="relative">
+                    <select
+                      value={allCrewNames.includes(activeTab) ? activeTab : "default"}
+                      onChange={(e) => setActiveTab(e.target.value)}
+                      className={`appearance-none pl-11 pr-10 py-2.5 text-sm font-bold rounded-xl transition-all shadow-sm outline-none cursor-pointer border ${
+                        allCrewNames.includes(activeTab) 
+                          ? 'bg-blue-600 text-white border-blue-600' 
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <option value="default" disabled hidden>승무원 개인별 조회...</option>
+                      {allCrewNames.map(name => (
+                        <option key={name} value={name} className="text-slate-800 bg-white font-medium">{name}</option>
+                      ))}
+                    </select>
+                    <i className={`fa-solid fa-user-astronaut absolute left-4 top-1/2 -translate-y-1/2 opacity-70 ${allCrewNames.includes(activeTab) ? 'text-white' : 'text-slate-500'}`}></i>
+                    <i className={`fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-xs opacity-70 ${allCrewNames.includes(activeTab) ? 'text-white' : 'text-slate-500'}`}></i>
+                  </div>
+                </div>
+
+                {/* 개별 승무원 탭 컨텐츠 */}
+                {activeTab !== 'ALL' && activeTab !== 'SUMMARY' && activeTab !== 'CURRENCY_EXPIRY' && groupedLogs[activeTab] && (
+                  <div className="flex flex-col space-y-4">
+                    {/* 미니 요약바 */}
+                    <div className="bg-indigo-50 border border-indigo-100 rounded-xl px-6 py-4 flex flex-wrap gap-8 shadow-sm items-center">
+                      <div className="text-sm"><span className="text-indigo-500 font-bold mr-2"><i className="fa-solid fa-plane mr-1"></i>해당 기간 총 비행:</span><span className="font-bold text-slate-800 text-lg">{groupedLogs[activeTab].records.length}건</span></div>
+                      <div className="h-6 border-r border-indigo-200"></div>
+                      <div className="text-sm"><span className="text-indigo-500 font-bold mr-2"><i className="fa-regular fa-clock mr-1"></i>총 B/T:</span><span className="font-bold text-slate-800 text-lg">{formatMinutesToTime(groupedLogs[activeTab].totals.btMins)}</span></div>
+                      <div className="text-sm"><span className="text-pink-500 font-bold mr-2"><i className="fa-solid fa-stopwatch mr-1"></i>EXtra:</span><span className="font-bold text-pink-700 text-lg">{formatMinutesToTime(groupedLogs[activeTab].totals.exMins)}</span></div>
+                      <div className="h-6 border-r border-indigo-200"></div>
+                      <div className="text-sm"><span className="text-emerald-600 font-bold mr-2"><i className="fa-solid fa-building-columns mr-1"></i>국토부 경력:</span><span className="font-bold text-slate-800 text-lg">{formatMinutesToTime(groupedLogs[activeTab].totals.expGovMins)}</span></div>
+                      <div className="h-6 border-r border-indigo-200"></div>
+                      <div className="text-sm"><span className="text-indigo-500 font-bold mr-2"><i className="fa-solid fa-plane-departure mr-1"></i>이륙(T/O):</span><span className="font-bold text-slate-800 text-lg">{groupedLogs[activeTab].totals.toCount}회</span></div>
+                      <div className="text-sm"><span className="text-indigo-500 font-bold mr-2"><i className="fa-solid fa-plane-arrival mr-1"></i>착륙(L/D):</span><span className="font-bold text-slate-800 text-lg">{groupedLogs[activeTab].totals.ldCount}회</span></div>
+                    </div>
+
+                    {/* 자격 만료(Currency) 정보 카드 */}
+                    {(() => {
+                      const cStat = currencyExpiry[activeTab];
+                      if (!cStat) return null;
+                      const toDatesStr = cStat.toDates.slice(0, 3).map(t => formatDateString(new Date(t))).join(", ");
+                      const ldDatesStr = cStat.ldDates.slice(0, 3).map(t => formatDateString(new Date(t))).join(", ");
+                      const isExpired = cStat.daysRemaining < 0;
+                      const isWarning = cStat.daysRemaining >= 0 && cStat.daysRemaining <= 15;
+                      const expDateStr = cStat.expiryDate ? formatDateString(cStat.expiryDate) : "계산 불가";
+                      
+                      return (
+                        <div className="bg-white border border-rose-200 rounded-xl px-6 py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
+                            <div>
+                                <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-1">
+                                    <i className="fa-solid fa-calendar-xmark text-rose-600"></i>
+                                    이착륙 자격(Currency) 상태
+                                </h3>
+                                <p className="text-xs text-slate-500">최근 90일 내 이착륙 3회 이상 (항공안전법 시행규칙 제121조)</p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-4">
+                                <div className="bg-slate-50 border border-slate-100 px-4 py-2 rounded-lg text-center">
+                                    <p className="text-xs text-slate-500 font-bold mb-1">최근 T/O 3회</p>
+                                    <p className="font-mono text-sm text-slate-700">{toDatesStr || "기록 없음"}</p>
+                                </div>
+                                <div className="bg-slate-50 border border-slate-100 px-4 py-2 rounded-lg text-center">
+                                    <p className="text-xs text-slate-500 font-bold mb-1">최근 L/D 3회</p>
+                                    <p className="font-mono text-sm text-slate-700">{ldDatesStr || "기록 없음"}</p>
+                                </div>
+                                <div className="bg-rose-50 border border-rose-100 px-4 py-2 rounded-lg text-center">
+                                    <p className="text-xs text-rose-700 font-bold mb-1">만료 예정일</p>
+                                    <p className="font-mono text-sm text-rose-900 font-bold">{expDateStr}</p>
+                                </div>
+                                <div className="px-2">
+                                  {!cStat.expiryDate ? (
+                                    <span className="bg-slate-200 text-slate-600 px-3 py-1.5 rounded-md text-xs font-bold shadow-sm">기록 부족</span>
+                                  ) : isExpired ? (
+                                    <span className="bg-red-100 text-red-700 px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1 shadow-sm"><i className="fa-solid fa-circle-xmark"></i> 만료됨</span>
+                                  ) : isWarning ? (
+                                    <span className="bg-orange-100 text-orange-700 px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1 shadow-sm"><i className="fa-solid fa-triangle-exclamation"></i> 임박 (D-{cStat.daysRemaining})</span>
+                                  ) : (
+                                    <span className="bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1 shadow-sm"><i className="fa-solid fa-circle-check"></i> 여유 (D-{cStat.daysRemaining})</span>
+                                  )}
+                                </div>
+                            </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {/* 뷰 렌더링 영역 */}
+                {activeTab === 'CURRENCY_EXPIRY' ? (
+                  // 자격 만료 조회 (Currency) 탭
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+                    <h2 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
+                      <i className="fa-solid fa-calendar-xmark text-rose-600"></i>
+                      승무원별 이착륙 자격(Currency) 만료 예정일 조회
+                    </h2>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-100 text-slate-600 font-bold uppercase rounded-xl">
+                          <tr>
+                            <th className="px-5 py-4 rounded-l-xl">승무원 이름</th>
+                            <th className="px-5 py-4">사번</th>
+                            <th className="px-5 py-4 text-center">최근 T/O 3회 기록</th>
+                            <th className="px-5 py-4 text-center">최근 L/D 3회 기록</th>
+                            <th className="px-5 py-4 text-center text-rose-700 bg-rose-50">만료 예정일<br/><span className="text-[10px] font-normal text-slate-500">(항공안전법 시행규칙 제121조)</span></th>
+                            <th className="px-5 py-4 text-center text-rose-700 bg-rose-50 rounded-r-xl">상태 (D-Day)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {sortedCurrencyExpiryNames.map(name => {
+                            const cStat = currencyExpiry[name];
+                            if (!cStat) return null;
+
+                            const toDatesStr = cStat.toDates.slice(0, 3).map(t => formatDateString(new Date(t))).join(", ");
+                            const ldDatesStr = cStat.ldDates.slice(0, 3).map(t => formatDateString(new Date(t))).join(", ");
+                            const isExpired = cStat.daysRemaining < 0;
+                            const isWarning = cStat.daysRemaining >= 0 && cStat.daysRemaining <= 15;
+
+                            return (
+                              <tr key={name} className="hover:bg-slate-50 transition-colors">
+                                <td className="px-5 py-4 font-bold text-slate-900 text-base">{name}</td>
+                                <td className="px-5 py-4 font-mono text-slate-500">{cStat.empNo}</td>
+                                <td className="px-5 py-4 text-center font-mono text-xs text-slate-500">{toDatesStr || "기록 없음"}</td>
+                                <td className="px-5 py-4 text-center font-mono text-xs text-slate-500">{ldDatesStr || "기록 없음"}</td>
+                                <td className={`px-5 py-4 font-mono font-bold text-center ${isExpired ? 'text-red-600 bg-red-50/50' : 'text-slate-800 bg-slate-50/50'}`}>
+                                  {cStat.expiryDate ? formatDateString(cStat.expiryDate) : "계산 불가"}
+                                </td>
+                                <td className="px-5 py-4 text-center bg-slate-50/50">
+                                  {!cStat.expiryDate ? (
+                                    <span className="bg-slate-200 text-slate-600 px-3 py-1.5 rounded-md text-xs font-bold shadow-sm">기록 부족</span>
+                                  ) : isExpired ? (
+                                    <span className="bg-red-100 text-red-700 px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1 shadow-sm"><i className="fa-solid fa-circle-xmark"></i> 만료됨</span>
+                                  ) : isWarning ? (
+                                    <span className="bg-orange-100 text-orange-700 px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1 shadow-sm"><i className="fa-solid fa-triangle-exclamation"></i> 임박 (D-{cStat.daysRemaining})</span>
+                                  ) : (
+                                    <span className="bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1 shadow-sm"><i className="fa-solid fa-circle-check"></i> 여유 (D-{cStat.daysRemaining})</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="mt-6 text-xs text-slate-400 bg-slate-50 p-4 rounded-lg">
+                      <p><i className="fa-solid fa-circle-info mr-1"></i> <strong>안내:</strong> 시스템 상 등록된 <b>가장 최근 비행 날짜 ({formatDateString(latestDate)})</b>를 오늘(D-Day 0)로 가정하여 남은 일수를 계산합니다.</p>
+                      <p className="mt-1"><i className="fa-solid fa-circle-info mr-1"></i> 항공안전법에 따라 각 승무원의 T/O, L/D 기록을 역순 정렬하여 <b>3번째로 최근인 날짜에 90일을 더한 날짜</b>를 자격 만료 예정일로 자동 산출합니다.</p>
+                    </div>
+                  </div>
+                ) : activeTab === 'SUMMARY' ? (
+                  // 통계 요약 탭
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+                    <h2 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
+                      <i className="fa-solid fa-calculator text-indigo-600"></i>
+                      해당 기간 승무원별 누적 데이터 요약
+                    </h2>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-slate-100 text-slate-600 font-bold uppercase rounded-xl">
+                          <tr>
+                            <th className="px-5 py-4 rounded-l-xl">승무원 이름</th>
+                            <th className="px-5 py-4">사번</th>
+                            <th className="px-5 py-4 text-center">기간 내 비행 횟수</th>
+                            <th className="px-5 py-4 text-right">총 B/T</th>
+                            <th className="px-5 py-4 text-right text-pink-700">EXtra 시간</th>
+                            <th className="px-5 py-4 text-right text-emerald-700">국토부 비행경력</th>
+                            <th className="px-5 py-4 text-center text-indigo-700">T/O (이륙)</th>
+                            <th className="px-5 py-4 text-center text-indigo-700 rounded-r-xl">L/D (착륙)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredCrewNames.map(name => {
+                            const data = groupedLogs[name];
+                            if (!data) return null; 
+                            return (
+                              <tr key={name} className="hover:bg-slate-50 transition-colors">
+                                <td className="px-5 py-4 font-bold text-slate-900 text-base">{name}</td>
+                                <td className="px-5 py-4 font-mono text-slate-500">{data.empNo}</td>
+                                <td className="px-5 py-4 text-center font-medium">{data.records.length}건</td>
+                                <td className="px-5 py-4 font-mono font-bold text-right text-indigo-700">{formatMinutesToTime(data.totals.btMins)}</td>
+                                <td className="px-5 py-4 font-mono font-bold text-right text-pink-600 bg-pink-50/30">{formatMinutesToTime(data.totals.exMins)}</td>
+                                <td className="px-5 py-4 font-mono font-bold text-right text-emerald-600 bg-emerald-50/30">{formatMinutesToTime(data.totals.expGovMins)}</td>
+                                <td className="px-5 py-4 font-mono font-bold text-center text-indigo-600 bg-indigo-50/30">{data.totals.toCount}회</td>
+                                <td className="px-5 py-4 font-mono font-bold text-center text-indigo-600 bg-indigo-50/30">{data.totals.ldCount}회</td>
+                              </tr>
+                            );
+                          })}
+                          {filteredCrewNames.length === 0 && (
+                            <tr>
+                              <td colSpan="8" className="px-5 py-12 text-center text-slate-500">해당 기간에 비행 기록이 없습니다.</td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : (
+                  // 개별 및 전체 데이터 탭 (페이지네이션 적용된 테이블)
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col flex-1 overflow-hidden">
+                    <div className="overflow-x-auto flex-1">
+                      <table className="w-full text-sm text-left whitespace-nowrap">
+                        <thead className="text-xs text-slate-500 bg-white uppercase font-bold border-b border-slate-200 sticky top-0 shadow-sm z-0">
+                          <tr>
+                            <th className="px-5 py-4">DATE</th>
+                            <th className="px-5 py-4">A/C REG</th>
+                            <th className="px-5 py-4">이름</th>
+                            <th className="px-5 py-4">사번</th>
+                            <th className="px-5 py-4">FLT NO</th>
+                            <th className="px-5 py-4 text-center">DUTY</th>
+                            <th className="px-5 py-4">FROM</th>
+                            <th className="px-5 py-4">TO</th>
+                            <th className="px-5 py-4 text-center">TYPE</th>
+                            <th className="px-5 py-4 text-right">R/O</th>
+                            <th className="px-5 py-4 text-right">R/I</th>
+                            <th className="px-5 py-4 text-right bg-slate-50">B/T</th>
+                            <th className="px-5 py-4 text-right text-emerald-600 bg-emerald-50">국토부 경력</th>
+                            <th className="px-5 py-4 text-right">T/O</th>
+                            <th className="px-5 py-4 text-right">L/D</th>
+                            <th className="px-5 py-4 text-right">A/T</th>
+                            <th className="px-5 py-4 text-right">NIGHT</th>
+                            <th className="px-5 py-4 text-right">INST</th>
+                            <th className="px-5 py-4 text-center">T/O CR</th>
+                            <th className="px-5 py-4 text-center">L/D CR</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {paginatedData.map((log) => {
+                            const isEx = (log.duty || '').trim().toUpperCase() === 'EX';
+                            return (
+                              <tr key={log.id} className={`transition-colors ${isEx ? 'bg-pink-50/20 hover:bg-pink-50/50' : 'hover:bg-indigo-50/30'}`}>
+                                <td className="px-5 py-3 font-medium text-slate-900">{log.date}</td>
+                                <td className="px-5 py-3 font-mono text-slate-700">{log.acReg}</td>
+                                <td className="px-5 py-3 text-indigo-600 font-bold">{log.name}</td>
+                                <td className="px-5 py-3 text-slate-500 font-mono text-xs">{log.empNo}</td>
+                                <td className="px-5 py-3 font-mono text-slate-700 font-medium"><span className="bg-slate-100 px-2 py-1 rounded">{log.fltNo}</span></td>
+                                <td className="px-5 py-3 text-center">
+                                  <span className={`px-2.5 py-1 rounded-md text-xs font-bold shadow-sm ${isEx ? 'bg-pink-500 text-white' : 'bg-slate-800 text-white'}`}>
+                                    {log.duty}
+                                  </span>
+                                </td>
+                                <td className="px-5 py-3 text-slate-600 font-medium">{log.from}</td>
+                                <td className="px-5 py-3 text-slate-600 font-medium">{log.to}</td>
+                                <td className="px-5 py-3 text-slate-400 text-center">{log.type}</td>
+                                <td className="px-5 py-3 font-mono text-right text-slate-500">{log.roFmt}</td>
+                                <td className="px-5 py-3 font-mono text-right text-slate-500">{log.riFmt}</td>
+                                <td className={`px-5 py-3 font-mono font-bold text-right ${isEx ? 'text-pink-600 bg-pink-50/50' : 'text-slate-700 bg-slate-50'}`}>{log.bt}</td>
+                                <td className="px-5 py-3 font-mono font-bold text-right text-emerald-700 bg-emerald-50/50">{log.calcExpGov}</td>
+                                <td className="px-5 py-3 font-mono text-right text-slate-500">{log.toTimeFmt}</td>
+                                <td className="px-5 py-3 font-mono text-right text-slate-500">{log.ldFmt}</td>
+                                <td className="px-5 py-3 font-mono font-bold text-right text-emerald-700 bg-emerald-50/20">{log.at}</td>
+                                <td className="px-5 py-3 font-mono text-right text-slate-400">{log.night}</td>
+                                <td className="px-5 py-3 font-mono text-right text-slate-400">{log.inst}</td>
+                                <td className="px-5 py-3 text-center text-slate-500">{log.toCr}</td>
+                                <td className="px-5 py-3 text-center text-slate-500">{log.ldCr}</td>
+                              </tr>
+                            );
+                          })}
+                          {paginatedData.length === 0 && (
+                            <tr>
+                              <td colSpan="20" className="px-5 py-24 text-center">
+                                <div className="flex flex-col items-center justify-center text-slate-400">
+                                  <i className="fa-solid fa-file-lines text-5xl mb-4 text-slate-300"></i>
+                                  <p className="text-lg font-medium text-slate-500">해당 기간 내 기록이 없습니다.</p>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    {/* 페이지네이션 하단 바 */}
+                    {currentDisplayData.length > 0 && (
+                      <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 bg-white">
+                        <div className="text-sm text-slate-500 font-medium">
+                          총 <span className="font-bold text-slate-700">{currentDisplayData.length}</span>건 중 
+                          <span className="font-bold text-indigo-600 ml-1">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> ~ 
+                          <span className="font-bold text-indigo-600 ml-1">{Math.min(currentPage * ITEMS_PER_PAGE, currentDisplayData.length)}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          <button 
+                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                            disabled={currentPage === 1}
+                            className="px-4 py-1.5 border border-slate-300 rounded-md text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+                          >
+                            <i className="fa-solid fa-chevron-left mr-1"></i> 이전
+                          </button>
+                          <div className="flex items-center px-3 text-sm font-bold text-slate-700">
+                            {currentPage} / {totalPages} 페이지
+                          </div>
+                          <button 
+                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                            disabled={currentPage === totalPages}
+                            className="px-4 py-1.5 border border-slate-300 rounded-md text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+                          >
+                            다음 <i className="fa-solid fa-chevron-right ml-1"></i>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </main>
+
+              {/* AI 업로드 모달창 */}
+              {isModalOpen && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                  <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[90vh] overflow-hidden transform transition-all">
+                    <div className="flex items-center justify-between px-8 py-5 border-b border-slate-100 bg-white">
+                      <h2 className="text-xl font-bold text-slate-800 flex items-center gap-3">
+                        <div className="bg-indigo-100 p-2 rounded-lg"><i className="fa-solid fa-cloud-arrow-up text-lg text-indigo-600"></i></div>
+                        AI 스마트 로그 스캔
+                      </h2>
+                      <button onClick={closeModal} className="text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 p-2 rounded-full transition-colors">
+                        <i className="fa-solid fa-xmark text-lg"></i>
+                      </button>
+                    </div>
+
+                    {uploadStep === 'idle' && (
+                      <div className="p-12 flex-1 overflow-y-auto flex items-center justify-center bg-slate-50/50">
+                        <div 
+                          className="w-full max-w-2xl border-2 border-dashed border-indigo-200 rounded-3xl p-16 text-center bg-white hover:bg-indigo-50/50 hover:border-indigo-400 transition-all cursor-pointer group"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <input type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.png,.jpg,.jpeg" />
+                          <div className="bg-indigo-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center mb-6 group-hover:bg-indigo-100 transition-colors shadow-sm">
+                            <i className="fa-solid fa-cloud-arrow-up text-4xl text-indigo-500"></i>
+                          </div>
+                          <h3 className="text-2xl font-bold text-slate-800 mb-2">클릭하여 파일 업로드</h3>
+                          <p className="text-slate-500 mb-6">스캔한 PDF, 이미지 파일을 올려 데이터를 자동 추출하세요.</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {uploadStep === 'analyzing' && (
+                      <div className="p-20 flex-1 overflow-y-auto flex flex-col items-center justify-center bg-slate-50/50">
+                        <i className="fa-solid fa-spinner fa-spin text-6xl text-indigo-600 mb-6"></i>
+                        <h3 className="text-2xl font-bold text-slate-800 mb-2">AI 문서 분석 및 요율 환산 중</h3>
+                        <p className="text-slate-500">필기체를 인식하고, 이착륙 횟수 및 국토부 경력을 계산하고 있습니다...</p>
+                      </div>
+                    )}
+
+                    {uploadStep === 'review' && (
+                      <div className="flex flex-col flex-1 overflow-hidden bg-slate-50/50">
+                        <div className="px-8 py-6 flex items-center justify-between border-b border-slate-200 bg-white">
+                          <div className="flex items-center gap-3">
+                            <i className="fa-solid fa-circle-check text-2xl text-emerald-500"></i>
+                            <div>
+                              <h3 className="font-bold text-slate-800">추출 및 정산 완료! 데이터를 검토해주세요.</h3>
+                              <p className="text-sm text-slate-500">{selectedFile?.name} (총 {pendingLogs.length}건 인식됨)</p>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <div className="p-8 overflow-y-auto flex-1">
+                          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                            <table className="w-full text-sm text-left whitespace-nowrap">
+                              <thead className="bg-slate-50 text-xs text-slate-500 font-bold uppercase border-b border-slate-200">
+                                <tr>
+                                  <th className="px-4 py-3">DATE</th>
+                                  <th className="px-4 py-3">A/C REG</th>
+                                  <th className="px-4 py-3">이름</th>
+                                  <th className="px-4 py-3 text-center">DUTY</th>
+                                  <th className="px-4 py-3">FROM</th>
+                                  <th className="px-4 py-3">TO</th>
+                                  <th className="px-4 py-3 text-right">B/T</th>
+                                  <th className="px-4 py-3 text-center">T/O</th>
+                                  <th className="px-4 py-3 text-center">L/D</th>
+                                  <th className="px-4 py-3 text-center">동작</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {pendingLogs.map((log) => (
+                                  <tr key={log.id} className="hover:bg-slate-50">
+                                    <td className="px-4 py-3 font-medium text-slate-900">{log.date}</td>
+                                    <td className="px-4 py-3 font-mono text-slate-700">{log.acReg}</td>
+                                    <td className="px-4 py-3 text-indigo-600 font-bold">{log.name}</td>
+                                    <td className="px-4 py-3 text-center"><span className="bg-slate-800 text-white px-2 py-0.5 rounded text-xs font-bold">{log.duty}</span></td>
+                                    <td className="px-4 py-3 text-slate-600">{log.from}</td>
+                                    <td className="px-4 py-3 text-slate-600">{log.to}</td>
+                                    <td className="px-4 py-3 font-mono font-bold text-right text-indigo-600">{log.bt}</td>
+                                    <td className="px-4 py-3 text-center text-slate-500">{log.toCr}</td>
+                                    <td className="px-4 py-3 text-center text-slate-500">{log.ldCr}</td>
+                                    <td className="px-4 py-3 text-center">
+                                      <button onClick={() => removePendingLog(log.id)} className="text-slate-400 hover:text-red-500 transition-colors p-1.5 rounded hover:bg-red-50">
+                                        <i className="fa-solid fa-trash-can text-base"></i>
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+
+                        <div className="px-8 py-5 border-t border-slate-200 bg-white flex justify-between items-center">
+                          <button onClick={() => setUploadStep('idle')} className="text-sm font-semibold text-slate-500 hover:text-slate-800">다시 업로드</button>
+                          <div className="flex gap-3">
+                            <button onClick={closeModal} className="px-5 py-2.5 text-sm font-semibold text-slate-600 border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors">취소</button>
+                            <button onClick={handleSaveToMaster} className="px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg flex items-center gap-2"><i className="fa-solid fa-floppy-disk text-base"></i>위 데이터 저장하기</button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
